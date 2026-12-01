@@ -44,7 +44,7 @@
 
   <section id="planPage">
     <div class="control" style="max-width:360px"><label for="metric">Показатель в таблицах</label><select id="metric"><option value="orders">Заказы — контроль выполнения</option><option value="sales">Чистые продажи — экономика</option><option value="payout">К перечислению — деньги</option><option value="profit">Чистая прибыль — после себестоимости и налогов</option><option value="margin">Маржинальность — прибыль ÷ реализация</option></select></div>
-    <div class="note">План — декабрь 2026 — декабрь 2027. В режиме «Как в ФЭМ» объёмы, выплата и прибыль до расходов бизнеса по WB/Ozon совпадают с финансовой моделью. Чистая прибыль — после себестоимости, налогов и НДС, но без расходов бизнеса. Маржа = прибыль ÷ реализация. Яндекс Маркет включён на весь год по явно помеченной сезонной оценке, а не по фактической экономике.</div>
+    <div class="note">План — декабрь 2026 — декабрь 2027. В режиме «Как в ФЭМ» объёмы, выплата и прибыль до расходов бизнеса по всем площадкам совпадают с финансовой моделью. Чистая прибыль — после себестоимости, налогов и НДС, но без расходов бизнеса. Маржа = прибыль ÷ реализация. Яндекс Маркет включён на весь год по явно помеченной сезонной оценке, а не по фактической экономике.</div>
     <div class="cards">
       <div class="card"><div class="label">Плановые заказы</div><div class="value" id="totalOrders"></div><div class="sub">по текущему выкупу</div></div>
       <div class="card"><div class="label">Чистые продажи</div><div class="value" id="totalSales"></div><div class="sub">доставленные минус возвраты</div></div>
@@ -53,8 +53,8 @@
     </div>
     <div class="cards summary-cards">
       <div class="card"><div class="label">Итого к перечислению за период</div><div class="value" id="totalPayout"></div><div class="sub" id="totalPayoutSub">после расходов площадки и рекламы</div></div>
-      <div class="card"><div class="label">Чистая прибыль за период</div><div class="value" id="totalProfit"></div><div class="sub">WB + Ozon · после себестоимости и налогов, до операционных расходов</div></div>
-      <div class="card"><div class="label">Маржинальность за период</div><div class="value" id="totalMargin"></div><div class="sub">сумма прибыли ÷ сумма реализации · WB + Ozon</div></div>
+      <div class="card"><div class="label">Чистая прибыль за период</div><div class="value" id="totalProfit"></div><div class="sub">Все площадки · после себестоимости и налогов, до расходов бизнеса</div></div>
+      <div class="card"><div class="label">Маржинальность за период</div><div class="value" id="totalMargin"></div><div class="sub">сумма прибыли ÷ сумма реализации · все площадки</div></div>
     </div>
 
     <h2>Общий план по всем моделям</h2>
@@ -288,19 +288,19 @@ function renderPlan() {
   $("totalProfit").textContent = money(totalProfit);
   $("totalMargin").textContent = pct(marginOf(totalProfit, totalRevenue));
   if (isFemMode()) {
-    $("summerRateSub").textContent = `${fmt(summerEconomics.payoutUnits)} чистых продаж WB + Ozon · коэффициенты ФЭМ`;
-    $("knitRateSub").textContent = `${fmt(knitEconomics.payoutUnits)} чистых продаж WB + Ozon · коэффициенты ФЭМ`;
-    $("totalPayoutSub").textContent = "по коэффициентам ФЭМ · WB + Ozon; ЯМ — сезонная оценка";
+    $("summerRateSub").textContent = `${fmt(summerEconomics.payoutUnits)} чистых продаж · коэффициенты ФЭМ`;
+    $("knitRateSub").textContent = `${fmt(knitEconomics.payoutUnits)} чистых продаж · коэффициенты ФЭМ`;
+    $("totalPayoutSub").textContent = "по коэффициентам ФЭМ · все площадки; ЯМ — сезонная оценка";
   } else if (isMarginMode()) {
     $("summerRateSub").textContent = `${fmt(summerEconomics.payoutUnits)} чистых продаж WB + Ozon · цель маржи ${pct(marginTarget("summer"))}`;
     $("knitRateSub").textContent = `${fmt(knitEconomics.payoutUnits)} чистых продаж · цель маржи ${pct(marginTarget("knit"))}`;
-    $("totalPayoutSub").textContent = "необходимая выплата для целевой маржи · WB + Ozon; ЯМ н/д";
+    $("totalPayoutSub").textContent = "необходимая выплата для целевой маржи · все площадки; ЯМ — оценка";
   } else {
     $("summerRateSub").textContent = `${fmt(summerSales)} чистых продаж × ${money(rate("summer"))}`;
     $("knitRateSub").textContent = `${fmt(knitSales)} чистых продаж × ${money(rate("knit"))}`;
     $("totalPayoutSub").textContent = "после расходов площадки и рекламы";
   }
-  $("summerEconomicsSub").textContent = `Прибыль ${money(summerEconomics.profit)} · маржа ${pct(summerEconomics.margin)} · WB + Ozon`;
+  $("summerEconomicsSub").textContent = `Прибыль ${money(summerEconomics.profit)} · маржа ${pct(summerEconomics.margin)} · все площадки`;
   $("knitEconomicsSub").textContent = `Прибыль ${money(knitEconomics.profit)} · маржа ${pct(knitEconomics.margin)}`;
   $("overallPlan").innerHTML = table(["Площадка", ...MONTHS, "Итого"], planRows(RECORDS));
   $("modelPlans").innerHTML = MODELS.map(model => {
@@ -335,7 +335,7 @@ function updateTargetMode() {
   $("targetModeNote").textContent = fem
     ? "Объёмы и экономика всех площадок совпадают с ФЭМ; прибыль — до расходов бизнеса. ЯМ — сезонная оценка."
     : margin
-      ? "Выплата рассчитывается отдельно для каждой модели. По ЯМ — н/д; объёмы продаж не меняются."
+      ? "Выплата рассчитывается отдельно для каждой модели. По ЯМ — оценка; объёмы продаж не меняются."
       : "Задаём выплату на единицу. Изменения сохраняются в браузере; объёмы продаж не меняются.";
 }
 function parseDate(value) { const [y,m,d] = value.split("-").map(Number); return new Date(y,m-1,d); }
