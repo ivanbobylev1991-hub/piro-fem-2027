@@ -141,14 +141,10 @@
         <div class="control"><label for="newModelTarget">Чистые продажи до конца года, шт</label><input id="newModelTarget" type="number" min="1" step="10" value="1000"></div>
         <div class="control"><label for="newModelPrice">Цена продавца, ₽</label><input id="newModelPrice" type="number" min="1" step="50" value="4000"></div>
         <div class="control"><label for="newModelBuyout">Выкуп, %</label><input id="newModelBuyout" type="number" min="1" max="100" step="1" value="50"></div>
-        <div class="control"><label for="newModelCogs">Полная себестоимость и закупка, ₽/шт</label><input id="newModelCogs" type="number" min="0" step="10" value="1000"></div>
+        <div class="control"><label for="newModelCogs">Себестоимость, ₽/шт</label><input id="newModelCogs" type="number" min="0" step="10" value="1000"></div>
         <button id="femAddModel" class="primary" type="button">Добавить модель</button>
       </div>
-      <div class="controls">
-        <button id="femExport" type="button">Сохранить сценарий в файл</button>
-        <div class="control"><label for="femImport">Открыть сохранённый сценарий (.json)</label><input id="femImport" type="file" accept="application/json,.json"></div>
-      </div>
-      <div class="note" id="femModelMessage">Новая модель распределяется по сезонной кривой с месяца старта по декабрь. Сохранение и открытие сценария переносит ваши настройки и новые модели, а не обновляет данные продаж.</div>
+      <div class="note" id="femModelMessage">Новая модель распределяется по сезонной кривой с месяца старта по декабрь. Закупка и оплата за 2 месяца учитываются автоматически; платежи раньше 2027 года показываются в январе.</div>
     </details>
     <details class="fem-settings"><summary>База 2026 по месяцам и источники объёмов</summary><div id="femHistory" class="fem-source"></div></details>
     <details class="fem-settings"><summary>Методика и допущения</summary><div id="femNotes" class="fem-source"></div></details>
@@ -624,7 +620,7 @@ function femModelEditorTable() {
       `<td><input aria-label="${femEsc(model.model)} ${model.platform} — январская поставка" type="number" min="0" step="1" value="${Number((model.confirmed_arrivals || [])[0] || 0)}" data-id="${femEsc(model.id)}" data-field="confirmed_jan"></td>` +
       `<td>${money(annual.profitBeforeBusiness)}</td><td>${status}</td></tr>`;
   }).join("");
-  return `<div class="tbl"><table><thead><tr><th>Модель</th><th>МП</th><th>Тип</th><th>Чистые / цель, шт</th><th>Цена, ₽</th><th>Выкуп, %</th><th>Полная себестоимость и закупка, ₽/шт</th><th>Остаток 01.01</th><th>Поставка янв.</th><th>Прибыль до расходов бизнеса</th><th>Статус</th></tr></thead><tbody>${body}</tbody></table></div>`;
+  return `<div class="tbl"><table><thead><tr><th>Модель</th><th>МП</th><th>Тип</th><th>Чистые / цель, шт</th><th>Цена, ₽</th><th>Выкуп, %</th><th>Себестоимость, ₽/шт</th><th>Остаток 01.01</th><th>Поставка янв.</th><th>Прибыль до расходов бизнеса</th><th>Статус</th></tr></thead><tbody>${body}</tbody></table></div>`;
 }
 function femDistributeModel(model) {
   const start = Math.max(0, Math.min(11, Number(model.start_month || 0)));
@@ -645,7 +641,7 @@ function femAddModel() {
   const cogs = femNumber("newModelCogs");
   const purchase = cogs;
   if (!name || target <= 0 || price <= 0 || buyout <= 0 || buyout > 1 || cogs < 0 || purchase < 0) {
-    $("femModelMessage").textContent = "Заполните название, объём, цену, выкуп от 0 до 100% и полную себестоимость единицы.";
+    $("femModelMessage").textContent = "Заполните название, объём, цену, выкуп от 0 до 100% и себестоимость единицы.";
     return;
   }
   const model = {
@@ -661,31 +657,6 @@ function femAddModel() {
   femState.models.push(model);
   $("femModelMessage").textContent = `${name} · ${platform}: ${fmt(target)} чистых продаж распределены с ${FEM.meta.months[model.start_month]} по декабрь.`;
   renderFem();
-}
-function femExportScenario() {
-  const blob = new Blob([JSON.stringify(femState, null, 1)], {type: "application/json"});
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = "piro-fem-2027-scenario.json";
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-async function femImportScenario(input) {
-  const file = input.files && input.files[0];
-  if (!file) return;
-  try {
-    const data = JSON.parse(await file.text());
-    if (data.version !== FEM.meta.settings_version || !Array.isArray(data.models) || !data.platforms || !data.company) throw new Error("version");
-    if (!data.models.every(model => Array.isArray(model.base_clean) && model.base_clean.length === 12)) throw new Error("models");
-    femState = data;
-    femRenderControls();
-    renderFem();
-    $("femModelMessage").textContent = `Сценарий загружен: ${femState.models.length} строк «модель × площадка».`;
-  } catch (_) {
-    $("femModelMessage").textContent = "Файл не загружен: нужен JSON-сценарий этой версии калькулятора.";
-  }
-  input.value = "";
 }
 function renderFem(skipModelEditor) {
   const computed = femCompute();
@@ -786,8 +757,6 @@ function init() {
   $("femLeadMonths").addEventListener("input", () => { femState.company.purchase_lead_months = Math.round(femNumber("femLeadMonths")); renderFem(); });
   $("newModelStart").innerHTML = FEM.meta.months.map((month, i) => `<option value="${i}">${month}</option>`).join("");
   $("femAddModel").addEventListener("click", femAddModel);
-  $("femExport").addEventListener("click", femExportScenario);
-  $("femImport").addEventListener("change", () => femImportScenario($("femImport")));
   const femHandleModelInput = event => {
     const input = event.target;
     if (!input.dataset.id) return;
