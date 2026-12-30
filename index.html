@@ -94,10 +94,9 @@
       <div class="control"><label for="femStockMonths">Целевой запас, месяцев</label><input id="femStockMonths" type="number" min="0" max="12" step="1"></div>
       <div class="control"><label for="femOpeningCash">Деньги на 01.01.2027, ₽</label><input id="femOpeningCash" type="number" step="10000"></div>
       <div class="control"><label for="femMinimumCash">Минимальный резерв, ₽</label><input id="femMinimumCash" type="number" min="0" step="10000"></div>
-      <div class="control"><label for="femEditPlatform">Настраиваемая площадка</label><select id="femEditPlatform"><option value="WB">Wildberries</option><option value="Ozon">Ozon</option><option value="ЯМ">Яндекс Маркет · оценка</option></select></div>
-      <div class="control"><label for="femBuyout">Выкуп новых моделей по умолчанию, %</label><input id="femBuyout" type="number" min="1" max="100" step="0.1"></div>
-      <div class="control"><label for="femAds">Реклама, % выручки</label><input id="femAds" type="number" min="0" max="90" step="0.1"></div>
-      <div class="control"><label for="femPayoutLag">Задержка выплаты, дней</label><input id="femPayoutLag" type="number" min="0" max="31" step="1"></div>
+      <div class="control fem-platform-setting hidden"><label for="femBuyout">Выкуп новых моделей по умолчанию, %</label><input id="femBuyout" type="number" min="1" max="100" step="0.1"></div>
+      <div class="control fem-platform-setting hidden"><label for="femAds">Реклама, % выручки</label><input id="femAds" type="number" min="0" max="90" step="0.1"></div>
+      <div class="control fem-platform-setting hidden"><label for="femPayoutLag">Задержка выплаты, дней</label><input id="femPayoutLag" type="number" min="0" max="31" step="1"></div>
       <div class="control"><label for="femFixedMonth">Расходы бизнеса, ₽/мес</label><input id="femFixedMonth" type="number" min="0" step="1000"></div>
       <div class="control"><label for="femPaymentMonths">Оплата новой закупки за N мес до поступления</label><input id="femPaymentMonths" type="number" min="0" max="12" step="1"></div>
       <button id="resetFem" type="button">Сбросить ФЭМ</button>
@@ -130,10 +129,8 @@
         <div class="control"><label for="newModelCogs">Себестоимость, ₽/шт</label><input id="newModelCogs" type="number" min="0" step="10" value="1000"></div>
         <button id="femAddModel" class="primary" type="button">Добавить модель</button>
       </div>
-      <div class="note" id="femModelMessage">Новая модель распределяется по сезонной кривой с месяца старта по декабрь. Закупка и оплата за 2 месяца учитываются автоматически; платежи раньше 2027 года показываются в январе.</div>
+      <div class="note" id="femModelMessage">Новая модель распределяется по сезонной кривой с месяца старта по декабрь. Закупка и оплата учитываются автоматически по заданным срокам.</div>
     </details>
-    <details class="fem-settings"><summary>База 2026 по месяцам и источники объёмов</summary><div id="femHistory" class="fem-source"></div></details>
-    <details class="fem-settings"><summary>Методика и допущения</summary><div id="femNotes" class="fem-source"></div></details>
   </section>
   <div class="footer">Плановые заказы = плановые чистые продажи ÷ выкуп. В ФЭМ маржинальность до расходов бизнеса = прибыль до них ÷ выручка; после = чистая прибыль ÷ выручка. ROI = чистая прибыль после расходов бизнеса ÷ себестоимость проданных товаров. ФЭМ 2027 связана с модельным планом действующего ассортимента.</div>
 </main>
@@ -656,7 +653,7 @@ function femModelTable(rows, view) {
     {key: "opening_stock", label: "Остаток на начало, шт"}, {key: "confirmed", label: "Подтверждённые поступления, шт"},
     {key: "ordered", label: "Заказ новой партии, шт"},
     {key: "additional", label: "Поступление новой допзакупки, шт"},
-    {key: "ending_stock", label: "Остаток на конец, шт (минус = дефицит)", total: true, negative: true},
+    {key: "ending_stock", label: "Остаток на конец, шт", total: true, negative: true},
   );
   if (view === "all") definitions.push(
     {section: "Движение денег"},
@@ -780,12 +777,11 @@ function renderFem(skipModelEditor) {
   $("femBasis").textContent = (view === "all" ? "Модельный план: только действующий ассортимент. Коэффициенты расходов: WB — август–октябрь 2026; Ozon — ноябрь 2026. " : FEM.platforms[view].coefficient_basis + ". ") + `Хранение Ozon = 0, прочие услуги FBO/FBW сохранены. Яндекс Маркет — сезонная оценка, не фактическая экономика. Цена, выкуп и себестоимость редактируются в блоке моделей ниже. Денежный блок — только для компании в целом. Оплата подтверждённой февральской поставки ${money(confirmedPaymentTotal)} учтена в январе.`;
   $("femTable").innerHTML = femModelTable(rows, view);
   if (!skipModelEditor) $("femModelEditor").innerHTML = femModelEditorTable();
-  $("femHistory").innerHTML = femHistoryTable(view);
-  $("femNotes").innerHTML = `<ul>${FEM.meta.notes.map(note => `<li>${note}</li>`).join("")}</ul>`;
   femSave();
 }
 function femLoadCoefficientFields() {
-  const cfg = femState.platforms[femState.edit];
+  const platform = femState.view === "all" ? "WB" : femState.view;
+  const cfg = femState.platforms[platform];
   FEM_FIELDS.forEach(([id, key, scale]) => {
     const value = Number(cfg[key]) * scale;
     $(id).value = scale === 100 ? value.toFixed(2) : Number.isInteger(value) ? value : value.toFixed(2);
@@ -796,7 +792,7 @@ function femLoadCoefficientFields() {
 }
 function femRenderControls() {
   $("femView").value = femState.view;
-  $("femEditPlatform").value = femState.edit;
+  document.querySelectorAll(".fem-platform-setting").forEach(element => element.classList.toggle("hidden", femState.view === "all"));
   $("femStockMonths").value = femState.company.stock_months;
   $("femOpeningCash").value = femState.company.opening_cash;
   $("femMinimumCash").value = femState.company.minimum_cash;
@@ -839,11 +835,11 @@ function init() {
   $("tabPlan").addEventListener("click", () => showPage("plan"));
   $("tabFact").addEventListener("click", () => showPage("fact"));
   $("tabFem").addEventListener("click", () => showPage("fem"));
-  $("femView").addEventListener("change", () => { femState.view = $("femView").value; renderFem(); });
-  $("femEditPlatform").addEventListener("change", () => { femState.edit = $("femEditPlatform").value; femLoadCoefficientFields(); femSave(); });
+  $("femView").addEventListener("change", () => { femState.view = $("femView").value; femRenderControls(); renderFem(); });
   [["femStockMonths", "stock_months"], ["femOpeningCash", "opening_cash"], ["femMinimumCash", "minimum_cash"]].forEach(([id, key]) => $(id).addEventListener("input", () => { femState.company[key] = femNumber(id); renderFem(); }));
   FEM_FIELDS.forEach(([id, key, scale]) => $(id).addEventListener("input", () => {
-    femState.platforms[femState.edit][key] = femNumber(id) / scale;
+    const platform = femState.view === "all" ? "WB" : femState.view;
+    femState.platforms[platform][key] = femNumber(id) / scale;
     if (id === "femBuyout") $("newModelBuyout").value = femNumber(id);
     renderFem();
   }));
